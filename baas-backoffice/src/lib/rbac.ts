@@ -15,6 +15,9 @@ export const PERMISSIONS = {
   DISBURSE_LOAN: 'DISBURSE_LOAN',
   INITIATE_PAYMENT: 'INITIATE_PAYMENT',
   RUN_REPORT: 'RUN_REPORT',
+  // Spec B (V8 migration) — maker-checker.
+  APPROVE_ACCOUNT: 'APPROVE_ACCOUNT',
+  MANAGE_MAKER_CHECKER: 'MANAGE_MAKER_CHECKER',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -25,4 +28,11 @@ export function hasPermission(
 ): boolean {
   if (!required) return true;
   return authorities.includes(required);
+}
+
+export function hasAnyPermission(
+  authorities: readonly string[],
+  required: readonly string[],
+): boolean {
+  return required.length === 0 || required.some((c) => authorities.includes(c));
 }
