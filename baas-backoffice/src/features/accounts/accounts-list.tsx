@@ -11,6 +11,7 @@ import { humanizeStatus, formatMoney } from '@/lib/format';
 import { useAccounts, useOpenAccount, type AccountRow, type AccountStatus } from './use-accounts';
 import { AccountStatusBadge } from './account-status-badge';
 import { OpenAccountModal } from './open-account-modal';
+import { useMakerCheckerConfig } from '@/features/approvals/use-approvals';
 
 const STATUSES: Array<AccountStatus | ''> = ['', 'ACTIVE', 'FROZEN', 'CLOSED'];
 
@@ -48,6 +49,11 @@ export function AccountsList() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const open = useOpenAccount();
 
+  const mcConfig = useMakerCheckerConfig();
+  const accountOpenGuarded = (mcConfig.data ?? []).some(
+    (c) => c.commandType === 'ACCOUNT_OPEN' && c.enabled,
+  );
+
   const query = useAccounts({
     page: 0,
     size: 20,
@@ -60,9 +66,16 @@ export function AccountsList() {
       <PageHeader
         title="Accounts"
         action={
-          <RequirePermission code={PERMISSIONS.CREATE_ACCOUNT}>
-            <Button onClick={() => setAccountModalOpen(true)}>Open account</Button>
-          </RequirePermission>
+          accountOpenGuarded ? (
+            <p className="max-w-sm text-right text-xs text-muted">
+              Account opening is under maker-checker control. It must be initiated by a partner user and approved under{' '}
+              <Link to="/approvals" className="text-brand-primary">Approvals</Link>.
+            </p>
+          ) : (
+            <RequirePermission code={PERMISSIONS.CREATE_ACCOUNT}>
+              <Button onClick={() => setAccountModalOpen(true)}>Open account</Button>
+            </RequirePermission>
+          )
         }
       />
       <div className="flex gap-2">

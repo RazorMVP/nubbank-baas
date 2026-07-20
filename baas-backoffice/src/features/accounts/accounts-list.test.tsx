@@ -9,8 +9,27 @@ import { ApiClientProvider } from '@/api/context';
 import { AuthContextProvider } from '@/auth/context';
 import { createDevAuthProvider } from '@/auth/dev-provider';
 
-function wrap(getResult: unknown, authorities: string[] = ['READ_ACCOUNT', 'CREATE_ACCOUNT']) {
-  const client = { GET: vi.fn(async () => getResult), POST: vi.fn() } as never;
+// An OK envelope wrapping an empty maker-checker config array — returned for the
+// config path so useMakerCheckerConfig unwraps an array (not the account Page).
+const emptyConfig = {
+  data: { data: [], meta: null, errors: null },
+  error: undefined,
+  response: new Response(null, { status: 200 }),
+};
+
+function wrap(
+  getResult: unknown,
+  authorities: string[] = ['READ_ACCOUNT', 'CREATE_ACCOUNT'],
+  configResult: unknown = emptyConfig,
+) {
+  const client = {
+    // Path-aware: the config query must see an array envelope; every other GET
+    // (the account page) sees the account-page result.
+    GET: vi.fn(async (path: string) =>
+      path.includes('maker-checker/config') ? configResult : getResult,
+    ),
+    POST: vi.fn(),
+  } as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const auth = createDevAuthProvider({ token: 't', authorities, user: null });
   return ({ children }: { children: ReactNode }) => (
@@ -53,6 +72,20 @@ describe('AccountsList', () => {
     const Wrapper = wrap(pageOf([]), ['READ_ACCOUNT']);
     render(<AccountsList />, { wrapper: Wrapper });
     expect(await screen.findByRole('heading', { name: /accounts/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /open account/i })).not.toBeInTheDocument();
+  });
+
+  it('replaces Open account with a note when ACCOUNT_OPEN is guarded', async () => {
+    // Config wraps a guarded ACCOUNT_OPEN entry; the caller HOLDS CREATE_ACCOUNT,
+    // proving the note-guard hides the button on config data alone (not permission).
+    const guardedConfig = {
+      data: { data: [{ commandType: 'ACCOUNT_OPEN', enabled: true }], meta: null, errors: null },
+      error: undefined,
+      response: new Response(null, { status: 200 }),
+    };
+    const Wrapper = wrap(pageOf([]), ['READ_ACCOUNT', 'CREATE_ACCOUNT'], guardedConfig);
+    render(<AccountsList />, { wrapper: Wrapper });
+    expect(await screen.findByText(/maker-checker control/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /open account/i })).not.toBeInTheDocument();
   });
 });

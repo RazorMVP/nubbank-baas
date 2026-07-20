@@ -8,8 +8,14 @@ export const qk = {
     [domain, 'detail', id] as [string, 'detail', string],
 };
 
+/** Error codes whose raw backend message reads poorly to a bank operator. */
+const FRIENDLY: Record<string, string> = {
+  MAKER_MUST_BE_PARTNER_USER:
+    'Account opening is under maker-checker control for this partner. It must be initiated by a partner user; a bank operator then approves it under Approvals.',
+};
+
 export function toToastMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError) return FRIENDLY[error.code] ?? error.message;
   if (error instanceof Error) return error.message;
   return 'Something went wrong';
 }
