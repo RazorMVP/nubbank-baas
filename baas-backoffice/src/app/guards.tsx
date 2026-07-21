@@ -13,6 +13,17 @@ export function RequireAuth() {
   return auth.isAuthenticated() ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
+function NotPermitted() {
+  return (
+    <div className="grid place-items-center py-24 text-center">
+      <div>
+        <h2 className="text-lg font-semibold">Not permitted</h2>
+        <p className="text-sm text-muted">You don't have access to this area.</p>
+      </div>
+    </div>
+  );
+}
+
 export function RequireRoutePermission({
   code,
   children,
@@ -22,14 +33,7 @@ export function RequireRoutePermission({
 }) {
   const auth = useAuth();
   if (hasPermission(auth.getAuthorities(), code)) return <>{children}</>;
-  return (
-    <div className="grid place-items-center py-24 text-center">
-      <div>
-        <h2 className="text-lg font-semibold">Not permitted</h2>
-        <p className="text-sm text-muted">You don't have access to this area.</p>
-      </div>
-    </div>
-  );
+  return <NotPermitted />;
 }
 
 export function RequireAnyRoutePermission({
@@ -41,12 +45,5 @@ export function RequireAnyRoutePermission({
 }) {
   const auth = useAuth();
   if (hasAnyPermission(auth.getAuthorities(), codes)) return <>{children}</>;
-  return (
-    <div className="grid place-items-center py-24 text-center">
-      <div>
-        <h2 className="text-lg font-semibold">Not permitted</h2>
-        <p className="text-sm text-muted">You don't have access to this area.</p>
-      </div>
-    </div>
-  );
+  return <NotPermitted />;
 }

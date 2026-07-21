@@ -50,6 +50,8 @@ export function AccountsList() {
   const open = useOpenAccount();
 
   const mcConfig = useMakerCheckerConfig();
+  // Proactive note is admin-only: GET /config is admin-gated, so non-admins get []→not-guarded
+  // and see the button; they learn of the guard reactively via the MAKER_MUST_BE_PARTNER_USER toast.
   const accountOpenGuarded = (mcConfig.data ?? []).some(
     (c) => c.commandType === 'ACCOUNT_OPEN' && c.enabled,
   );

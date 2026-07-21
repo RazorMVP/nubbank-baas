@@ -12,6 +12,8 @@ export function MakerCheckerConfig() {
 
   const toggle = async (cfg: Cfg) => {
     setError(null);
+    // Inline error is spec-required (viability 409 shown next to the toggle). The global
+    // MutationCache toast also fires the same message by design — both surfaces are intentional.
     try {
       await update.mutateAsync({ commandType: cfg.commandType, enabled: !cfg.enabled });
     } catch (e) {

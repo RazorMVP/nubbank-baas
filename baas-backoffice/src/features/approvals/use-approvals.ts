@@ -37,7 +37,7 @@ async function fetchTasks(
   client: ReturnType<typeof useApiClient>,
   query: Record<string, unknown>,
 ): Promise<ApprovalTask[]> {
-  const result = await client.GET('/baas/v1/maker-checker/tasks' as never, { params: { query } } as never);
+  const result = await client.GET('/baas/v1/maker-checker/tasks', { params: { query } } as never);
   return unwrapResult<ApprovalTask[]>(result);
 }
 
@@ -57,7 +57,7 @@ export function useApprovalTask(id: string) {
   return useQuery<ApprovalTaskDetail>({
     queryKey: qk.detail(DOMAIN, id),
     queryFn: async () => {
-      const result = await client.GET('/baas/v1/maker-checker/tasks/{id}' as never,
+      const result = await client.GET('/baas/v1/maker-checker/tasks/{id}',
         { params: { path: { id } } } as never);
       return unwrapResult<ApprovalTaskDetail>(result);
     },
@@ -69,7 +69,7 @@ export function useApproveTask(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const result = await client.POST('/baas/v1/maker-checker/tasks/{id}/approve' as never,
+      const result = await client.POST('/baas/v1/maker-checker/tasks/{id}/approve',
         { params: { path: { id } } } as never);
       return unwrapResult<ApprovalTask>(result);
     },
@@ -82,7 +82,7 @@ export function useRejectTask(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ reason }: { reason: string }) => {
-      const result = await client.POST('/baas/v1/maker-checker/tasks/{id}/reject' as never,
+      const result = await client.POST('/baas/v1/maker-checker/tasks/{id}/reject',
         { params: { path: { id } }, body: { reason } } as never);
       return unwrapResult<ApprovalTask>(result);
     },
@@ -96,7 +96,7 @@ export function useMakerCheckerConfig() {
     queryKey: [DOMAIN, 'config'],
     queryFn: async () => {
       try {
-        const result = await client.GET('/baas/v1/maker-checker/config' as never, {} as never);
+        const result = await client.GET('/baas/v1/maker-checker/config', {} as never);
         return unwrapResult<MakerCheckerConfig[]>(result);
       } catch (e) {
         // GET /config is admin-gated; a non-admin operator (reached via the accounts
@@ -113,7 +113,7 @@ export function useUpdateMakerCheckerConfig() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ commandType, enabled }: { commandType: string; enabled: boolean }) => {
-      const result = await client.PUT('/baas/v1/maker-checker/config' as never,
+      const result = await client.PUT('/baas/v1/maker-checker/config',
         { body: { commandType, enabled } } as never);
       return unwrapResult<MakerCheckerConfig>(result);
     },
