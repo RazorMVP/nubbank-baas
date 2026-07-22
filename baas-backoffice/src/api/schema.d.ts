@@ -158,6 +158,52 @@ export interface paths {
       };
     };
   };
+  '/baas/v1/maker-checker/tasks': {
+    get: {
+      parameters: { query?: { status?: string; type?: string } };
+      responses: {
+        200: { content: { 'application/json': unknown } };
+      };
+    };
+  };
+  '/baas/v1/maker-checker/tasks/{id}': {
+    get: {
+      parameters: { path: { id: string } };
+      responses: {
+        200: { content: { 'application/json': unknown } };
+      };
+    };
+  };
+  '/baas/v1/maker-checker/tasks/{id}/approve': {
+    post: {
+      parameters: { path: { id: string } };
+      responses: {
+        200: { content: { 'application/json': unknown } };
+      };
+    };
+  };
+  '/baas/v1/maker-checker/tasks/{id}/reject': {
+    post: {
+      parameters: { path: { id: string } };
+      requestBody: { content: { 'application/json': unknown } };
+      responses: {
+        200: { content: { 'application/json': unknown } };
+      };
+    };
+  };
+  '/baas/v1/maker-checker/config': {
+    get: {
+      responses: {
+        200: { content: { 'application/json': unknown } };
+      };
+    };
+    put: {
+      requestBody: { content: { 'application/json': unknown } };
+      responses: {
+        200: { content: { 'application/json': unknown } };
+      };
+    };
+  };
   '/baas/v1/dashboard/summary': {
     get: {
       responses: {

@@ -1,6 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { AppShell } from '@/layout/app-shell';
-import { RequireAuth, RequireRoutePermission } from './guards';
+import { RequireAuth, RequireRoutePermission, RequireAnyRoutePermission } from './guards';
 import { Login } from '@/features/auth/login';
 import { AuthCallback } from '@/features/auth/callback';
 import { Dashboard } from '@/features/dashboard/dashboard';
@@ -8,6 +8,9 @@ import { CustomersList } from '@/features/customers/customers-list';
 import { CustomerDetail } from '@/features/customers/customer-detail';
 import { AccountsList } from '@/features/accounts/accounts-list';
 import { AccountDetail } from '@/features/accounts/account-detail';
+import { ApprovalsInbox } from '@/features/approvals/approvals-inbox';
+import { ApprovalDetail } from '@/features/approvals/approval-detail';
+import { MakerCheckerConfig } from '@/features/approvals/maker-checker-config';
 import { PERMISSIONS } from '@/lib/rbac';
 
 // Exported so a test can mount these standalone with createMemoryRouter.
@@ -51,6 +54,33 @@ export const accountRoutes: RouteObject[] = [
   },
 ];
 
+export const approvalRoutes: RouteObject[] = [
+  {
+    path: '/approvals',
+    element: (
+      <RequireAnyRoutePermission codes={[PERMISSIONS.APPROVE_ACCOUNT, PERMISSIONS.MANAGE_MAKER_CHECKER]}>
+        <ApprovalsInbox />
+      </RequireAnyRoutePermission>
+    ),
+  },
+  {
+    path: '/approvals/config',
+    element: (
+      <RequireRoutePermission code={PERMISSIONS.MANAGE_MAKER_CHECKER}>
+        <MakerCheckerConfig />
+      </RequireRoutePermission>
+    ),
+  },
+  {
+    path: '/approvals/:taskId',
+    element: (
+      <RequireAnyRoutePermission codes={[PERMISSIONS.APPROVE_ACCOUNT, PERMISSIONS.MANAGE_MAKER_CHECKER]}>
+        <ApprovalDetail />
+      </RequireAnyRoutePermission>
+    ),
+  },
+];
+
 export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   { path: '/auth/callback', element: <AuthCallback /> },
@@ -59,7 +89,7 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppShell />,
-        children: [{ index: true, element: <Dashboard /> }, ...customerRoutes, ...accountRoutes],
+        children: [{ index: true, element: <Dashboard /> }, ...customerRoutes, ...accountRoutes, ...approvalRoutes],
       },
     ],
   },

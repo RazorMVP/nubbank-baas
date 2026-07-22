@@ -1,9 +1,17 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/auth/context';
 import { visibleNav } from './nav-config';
 import { cn } from '@/lib/cn';
+import { ApprovalsNavBadge } from '@/features/approvals/approvals-nav-badge';
+
+const NAV_BADGES: Record<string, () => ReactElement | null> = { approvals: ApprovalsNavBadge };
+
+function NavBadge({ badgeKey }: { badgeKey: string }) {
+  const Badge = NAV_BADGES[badgeKey];
+  return Badge ? <Badge /> : null;
+}
 
 export function Sidebar() {
   const auth = useAuth();
@@ -60,6 +68,7 @@ export function Sidebar() {
                 >
                   <Icon size={18} />
                   {!collapsed && <span>{item.label}</span>}
+                  {!collapsed && item.badgeKey && <NavBadge badgeKey={item.badgeKey} />}
                 </NavLink>
               );
             })}

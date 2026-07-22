@@ -1,9 +1,9 @@
 import {
   LayoutDashboard, Users, Wallet, PiggyBank, Landmark, ArrowLeftRight,
   Banknote, Receipt, BookOpenCheck, FileBarChart, ShieldCheck, Building2,
-  KeyRound, ScrollText, type LucideIcon,
+  KeyRound, ScrollText, ClipboardCheck, SlidersHorizontal, type LucideIcon,
 } from 'lucide-react';
-import { hasPermission, PERMISSIONS } from '@/lib/rbac';
+import { hasPermission, hasAnyPermission, PERMISSIONS } from '@/lib/rbac';
 
 export interface NavItem {
   label: string;
@@ -11,6 +11,10 @@ export interface NavItem {
   icon: LucideIcon;
   /** undefined → always visible (e.g. Dashboard). */
   requiredPermission?: string;
+  /** any-of gate — item visible when the operator holds at least one of these. */
+  requiredAnyPermission?: readonly string[];
+  /** keys a live badge component rendered next to the label (see sidebar). */
+  badgeKey?: string;
 }
 export interface NavGroup {
   title: string;
@@ -21,6 +25,15 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Overview',
     items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Approvals',
+    items: [
+      { label: 'Approvals', to: '/approvals', icon: ClipboardCheck,
+        requiredAnyPermission: [PERMISSIONS.APPROVE_ACCOUNT, PERMISSIONS.MANAGE_MAKER_CHECKER], badgeKey: 'approvals' },
+      { label: 'Maker-Checker Config', to: '/approvals/config', icon: SlidersHorizontal,
+        requiredPermission: PERMISSIONS.MANAGE_MAKER_CHECKER },
+    ],
   },
   {
     title: 'Banking',
@@ -55,6 +68,9 @@ export const NAV_GROUPS: NavGroup[] = [
 export function visibleNav(authorities: readonly string[]): NavGroup[] {
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => hasPermission(authorities, i.requiredPermission)),
+    items: g.items.filter((i) =>
+      hasPermission(authorities, i.requiredPermission) &&
+      (!i.requiredAnyPermission || hasAnyPermission(authorities, i.requiredAnyPermission)),
+    ),
   })).filter((g) => g.items.length > 0);
 }
