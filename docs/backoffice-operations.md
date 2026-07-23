@@ -61,11 +61,16 @@ string literals at call sites. `hasPermission(authorities, code)` returns `true`
 
 `READ_CUSTOMER · CREATE_CUSTOMER · UPDATE_CUSTOMER · READ_ACCOUNT · CREATE_ACCOUNT · UPDATE_ACCOUNT ·
 DEPOSIT · WITHDRAW · READ_LOAN · CREATE_LOAN · APPROVE_LOAN · DISBURSE_LOAN · INITIATE_PAYMENT ·
-RUN_REPORT`
+RUN_REPORT · APPROVE_ACCOUNT · MANAGE_MAKER_CHECKER`
 
 `UPDATE_ACCOUNT` is **new** — it is not in the engine's V2 migration; it is seeded by the Accounts
 backend track's `V6` migration, which lands in the **companion backend PR (PR A, pending merge)** — not
 yet in this frontend branch's engine source. It gates the lifecycle transitions (freeze / unfreeze / close).
+
+`APPROVE_ACCOUNT` and `MANAGE_MAKER_CHECKER` are seeded by the maker-checker `V8` migration (Spec B,
+merged #41). `APPROVE_ACCOUNT` gates approving/rejecting a task; `MANAGE_MAKER_CHECKER` gates the
+config screen. The Approvals inbox + detail are **OR-gated** on either — backed by
+`hasAnyPermission(authorities, codes)` (also in `rbac.ts`) and the `RequireAnyRoutePermission` route guard.
 
 ## Routes
 
@@ -78,6 +83,9 @@ yet in this frontend branch's engine source. It gates the lifecycle transitions 
 | `/customers/:id` | `CustomerDetail` | `RequireAuth` → `AppShell` → `RequireRoutePermission(READ_CUSTOMER)` | ✅ live |
 | `/accounts` | `AccountsList` | `RequireAuth` → `AppShell` → `RequireRoutePermission(READ_ACCOUNT)` | ✅ live |
 | `/accounts/:id` | `AccountDetail` | `RequireAuth` → `AppShell` → `RequireRoutePermission(READ_ACCOUNT)` | ✅ live |
+| `/approvals` | `ApprovalsInbox` | `RequireAuth` → `AppShell` → `RequireAnyRoutePermission(APPROVE_ACCOUNT ∨ MANAGE_MAKER_CHECKER)` | ✅ live |
+| `/approvals/config` | `MakerCheckerConfig` | `RequireAuth` → `AppShell` → `RequireRoutePermission(MANAGE_MAKER_CHECKER)` | ✅ live (declared **before** `:taskId` so the static segment wins) |
+| `/approvals/:taskId` | `ApprovalDetail` | `RequireAuth` → `AppShell` → `RequireAnyRoutePermission(APPROVE_ACCOUNT ∨ MANAGE_MAKER_CHECKER)` | ✅ live |
 
 Domain routes below are **scaffolded in the sidebar nav** (`src/layout/nav-config.ts`) but not yet
 wired into the router — each lands with its per-domain sub-plan. The nav filters items by the
@@ -86,6 +94,8 @@ operator's authorities via `visibleNav()`.
 | Nav group | Item | Route | Required permission |
 |-----------|------|-------|---------------------|
 | Overview | Dashboard | `/` | — (always visible) |
+| Approvals | Approvals | `/approvals` ✅ wired | `APPROVE_ACCOUNT` ∨ `MANAGE_MAKER_CHECKER` — carries a live pending-count badge (`badgeKey: 'approvals'`) |
+| Approvals | Maker-Checker Config | `/approvals/config` ✅ wired | `MANAGE_MAKER_CHECKER` |
 | Banking | Customers | `/customers` ✅ wired | `READ_CUSTOMER` |
 | Banking | Accounts | `/accounts` ✅ wired | `READ_ACCOUNT` |
 | Banking | Deposits | `/deposits` | `READ_ACCOUNT` |
@@ -129,9 +139,17 @@ Mutation errors are toasted globally via the `MutationCache` `onError` in `src/a
 | `GET /baas/v1/accounts/{id}/transactions` | `useAccountTransactions` | Paginated CREDIT/DEBIT ledger (`amount`, `runningBalance`, `reference`, `createdAt`) |
 | `GET /baas/v1/dashboard/summary` | `useDashboardSummary` | KPI tiles (customers, deposits, KYC-pending, cards). `cardsIssued` may be null → em-dash tile |
 | `GET /baas/v1/operators/me` | PKCE provider (`fetchOperatorAuthorities`) | Authoritative operator permission codes for RBAC (not in the Keycloak token) |
+| `GET /baas/v1/maker-checker/tasks` | `useApprovalTasks` / `usePendingApprovalsCount` | Approvals inbox + nav badge; `status`/`type` filters; returns a plain `List<TaskResponse>` (NOT a Page). Badge reuses the PENDING query key (45s `refetchInterval`) |
+| `GET /baas/v1/maker-checker/tasks/{id}` | `useApprovalTask` | Task detail incl. live dry-run `valid` / `wouldFailBecause` |
+| `POST /baas/v1/maker-checker/tasks/{id}/{approve&#124;reject}` | `useApproveTask` / `useRejectTask` | Four-eyes approve (no body) / reject (`{reason}`); invalidates inbox + detail + badge |
+| `GET /baas/v1/maker-checker/config` | `useMakerCheckerConfig` | Per-command guard config; **admin-gated** (`MANAGE_MAKER_CHECKER`) — the hook maps 403 → `[]` so the accounts guard-check tolerates non-admin operators |
+| `PUT /baas/v1/maker-checker/config` | `useUpdateMakerCheckerConfig` | Enable/disable a command's guard; `409 NO_ELIGIBLE_APPROVER` surfaced inline |
+
+**Account-open maker-checker guard.** When `ACCOUNT_OPEN` is guarded, a bank operator cannot open accounts (the engine returns `403 MAKER_MUST_BE_PARTNER_USER` — only partner users can be makers). Handled two ways: **reactive** — `toToastMessage` (`src/api/query.ts`) maps that code to a friendly toast via the global `MutationCache` sink; **proactive** — `AccountsList` reads `useMakerCheckerConfig()` and, when `ACCOUNT_OPEN` is enabled, replaces the "Open account" button with a note linking to Approvals (admin-only, since `GET /config` is admin-gated; the reactive toast is the all-operators backstop). No client-side environment signal exists, so the proactive note can't gate on PRODUCTION — the reactive path is the always-correct fallback.
 
 New paths are hand-seeded into `src/api/schema.d.ts` (the committed OpenAPI snapshot) until the next
-`npm run gen:api` against a live engine regenerates it.
+`npm run gen:api` against a live engine regenerates it. **Session 21 seeded the 6 `/baas/v1/maker-checker/**`
+paths** (typed-literal paths, options cast `as never` — matching the rest of the app).
 
 ### Known follow-ups (Customers track)
 

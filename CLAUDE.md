@@ -319,9 +319,11 @@ Run through this list in order. Do not skip any item, even for tiny changes.
 
 ---
 
-## Confirmed Platform Versions (Session 20 — 2026-06-25; Command-first Maker-Checker / Four-Eyes, DEF-1C-13)
+## Confirmed Platform Versions (Session 21 — 2026-07-22; Maker-Checker Approvals inbox UI — operator half of DEF-1C-13)
 
-> **Session 20 closed DEF-1C-13 (command-first maker-checker / four-eyes — Spec B).** `baas-engine` advanced to `fd3ddde` (command-first `/baas/v1/maker-checker`, per-partner/per-command/PRODUCTION-only guarding, four-eyes + maker re-check, replay-execute, viability guard; `POST /baas/v1/accounts` now 202-vs-201; `ACCOUNT_OPEN` first guarded command; 246 tests). All other services unchanged. See `baas-log.md` Session 20.
+> **Session 21 shipped the operator half of DEF-1C-13** — the Maker-Checker Approvals inbox UI in `baas-backoffice` (`4f9db2d`, PR #46, merged): `features/approvals/` slice (inbox / task detail with live-validity banner / admin config), a generic command-renderer registry, a pending-count nav badge, and account-open guard integration (proactive note + friendly `MAKER_MUST_BE_PARTNER_USER` toast). 6 maker-checker paths typed into `schema.d.ts`. +45 tests → **184**. **`baas-engine` unchanged this session** (`55b1529`). See `baas-log.md` Session 21.
+>
+> **Session 20 closed DEF-1C-13 (command-first maker-checker / four-eyes — Spec B).** `baas-engine` advanced to `fd3ddde` → merged as `55b1529` (command-first `/baas/v1/maker-checker`, per-partner/per-command/PRODUCTION-only guarding, four-eyes + maker re-check, replay-execute, viability guard; `POST /baas/v1/accounts` now 202-vs-201; `ACCOUNT_OPEN` first guarded command; 247 tests). See `baas-log.md` Session 20.
 
 ### BaaS Engine (`baas-engine/`)
 
@@ -341,7 +343,7 @@ Run through this list in order. Do not skip any item, even for tiny changes.
 | **springdoc-openapi** | 2.8.6 | OpenAPI 3.1 |
 | **Testcontainers** | 1.20.1 | PostgreSQL 16 in integration tests; static initializer pattern (not `@Container`) for suite-wide reuse |
 | **Internal money seam** | Stage 5 | `/internal/v1/{card-debit,card-credit,account-lookup}` (HMAC); atomic idempotent debit/credit keyed by `card_auth_debit.auth_key`; engine→card provisioning trigger in `TenantProvisioningService` |
-| **Last git commit** | `fd3ddde` | Session 20 — command-first maker-checker / four-eyes (DEF-1C-13); 246 tests passing |
+| **Last git commit** | `55b1529` | Session 20 (merged PR #41) — command-first maker-checker / four-eyes (DEF-1C-13); 247 tests. **Unchanged in Session 21** (backoffice-only). |
 
 ### BaaS Ncube (`baas-ncube/`)
 
@@ -386,9 +388,9 @@ Run through this list in order. Do not skip any item, even for tiny changes.
 | **Persistence** | spring-boot-starter-jdbc + Flyway | `db/migration/fep/V1__authorization_log.sql`; `AuthorizationAuditService` (JdbcTemplate, best-effort — a write failure never alters the ISO 8583 response); stores BIN + last4 only |
 | **Last git commit** | `a9e4cfd` | Session 12 — Stage 5 FEP audit log (DEF-1C-24): datastore + migration + handler wiring; 55 tests passing |
 
-### BaaS Backoffice Portal (`baas-backoffice/`) — FOUNDATION + CUSTOMERS + ACCOUNTS TRACKS (Sessions 14–18)
+### BaaS Backoffice Portal (`baas-backoffice/`) — FOUNDATION + CUSTOMERS + ACCOUNTS + APPROVALS TRACKS (Sessions 14–21)
 
-Operations console for bank staff. **Foundation complete** (`57ffbdd`, 69 tests); **Customers — first per-domain track ✅ (Session 16, `373ebcd`, 101 unit + 1 Playwright e2e)** on its own PR (`feat/baas-backoffice-customers`, engine half in PR #28); **Accounts — second per-domain track ✅ (Session 17, `513ff73`, 139 unit + 1 Playwright e2e)** on its own PR (`feat/baas-backoffice-accounts`, PR #34) — list/detail/open, lifecycle (freeze/unfreeze/close), money modal, status-history, transaction ledger; the engine Accounts lifecycle + money gating is in PR #33 (`feat/baas-engine-accounts-lifecycle`, 199 tests, unmerged). Remaining per-domain screens land via sub-plans. Ops reference: `docs/backoffice-operations.md`. Port 3001.
+Operations console for bank staff. **Foundation complete** (`57ffbdd`, 69 tests); **Customers — first per-domain track ✅ (Session 16, `373ebcd`, 101 unit + 1 Playwright e2e)** on its own PR (`feat/baas-backoffice-customers`, engine half in PR #28); **Accounts — second per-domain track ✅ (Session 17, `513ff73`, 139 unit + 1 Playwright e2e)** on its own PR (`feat/baas-backoffice-accounts`, PR #34) — list/detail/open, lifecycle (freeze/unfreeze/close), money modal, status-history, transaction ledger; the engine Accounts lifecycle + money gating is in PR #33 (`feat/baas-engine-accounts-lifecycle`, 199 tests, unmerged). **Approvals — Maker-Checker four-eyes track ✅ (Session 21, `4f9db2d`, +45 unit → 184 total)** on PR #46 (merged): approvals inbox, task detail with live-validity banner, approve/reject modal, admin config screen, generic command-renderer registry, pending-count nav badge, and account-open guard integration (proactive note + friendly `MAKER_MUST_BE_PARTNER_USER` toast) — the **operator half of DEF-1C-13** (engine half in #41). Remaining per-domain screens land via sub-plans. Ops reference: `docs/backoffice-operations.md`. Port 3001.
 
 | Component | Version | Notes |
 |-----------|---------|-------|
@@ -400,9 +402,9 @@ Operations console for bank staff. **Foundation complete** (`57ffbdd`, 69 tests)
 | **UI** | shadcn/ui (Radix + Tailwind, copied-in) · TanStack Table 8 | `src/components/ui/` |
 | **API client** | `openapi-fetch` + `openapi-typescript` | Auth middleware; `unwrapResult` envelope error seam |
 | **Auth** | `oidc-client-ts` v3 (PKCE) / dev-token | Hybrid, env-selected (`VITE_DEV_AUTH`) |
-| **Test** | Vitest 3 + RTL · Playwright (e2e) | 139 unit tests + 1 Playwright e2e (Session 17) |
+| **Test** | Vitest 3 + RTL · Playwright (e2e) | 184 unit tests + 1 Playwright e2e (Approvals track, Session 21) |
 | **Node** | 22 | `node:22-alpine` build → `nginx:1.27-alpine` serve |
-| **Last git commit** | `e96407e` | Session 18 — `UPDATE_ACCOUNT` added to `.env.example` dev authorities (PR #35, merged); dev proxy + `docs/backoffice-local-dev.md` for running against a local engine (PR #36, open). Accounts UI verified end-to-end against a live local engine. 139 unit tests pass. |
+| **Last git commit** | `4f9db2d` | Session 21 — Maker-Checker Approvals inbox UI (operator half of DEF-1C-13; PR #46, merged): `features/approvals/` slice (inbox/detail/config), command-renderer registry, pending-count nav badge, account-open guard integration; 6 maker-checker paths typed into `schema.d.ts`. 184 unit tests pass. |
 
 ### BaaS Developer Portal (`baas-portal/`) — NOT YET BUILT
 
@@ -818,6 +820,8 @@ All POST mutation endpoints accept `Idempotency-Key` header (UUID v4). 24-hour w
 | NUBAN check digit SQL — `CAST(expr % 10 AS TEXT)` | PostgreSQL parses `AS TEXT` as alias. Use `((expr % 10))::TEXT` |
 | `ddl-auto: validate` breaks with multi-tenant schemas | Hibernate validates against `public` schema — tenant tables don't exist there. Use `ddl-auto: none`; Flyway owns the schema. |
 | `@ConditionalOnBean` on a user `@Service` never fires | Spring evaluates user beans before Boot auto-config — condition always false. Use `@Autowired(required = false)` with a null-guard instead. |
+| **(backoffice)** off-schema `openapi-fetch` calls cast the whole path to `never` | Seed the path into the hand-maintained `src/api/schema.d.ts` (minimal `{ …params…; responses: { 200: { content: { 'application/json': unknown } } } }` style) and keep the path a **typed literal**, casting only the options `as never` — matching `use-accounts.ts`. Reserve the path-`as never` cast for genuinely dynamic paths. |
+| **(backoffice)** adding a feature query to a shared screen breaks that screen's existing tests | A screen's test mock whose `GET` returns page-shaped data for *every* path will feed the new query (e.g. `useMakerCheckerConfig` mounted in `accounts-list`) a non-array, throwing on `(data ?? []).some(...)`. Make the shared mock **path-aware** (`path.includes('…') ? envelopeA : envelopeB`); don't add `Array.isArray` guards to the component. |
 | `@Testcontainers` + `@Container` stops container between test classes | Kills the shared HikariPool. Use a static initializer block instead — container starts once for the JVM; Testcontainers registers its own shutdown hook. |
 | `partner_api_keys.updated_at` missing from DDL | Hibernate `validate` fails if entity field exists but column doesn't. Keep entity fields and DDL in sync. |
 | `@Transactional` on `private` method silently does nothing | Spring AOP proxies don't intercept private methods or `this::method` self-references. Extract to a separate `@Service` bean and inject (e.g. `CobJobExecutor` for CoB jobs). |

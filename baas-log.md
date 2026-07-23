@@ -199,6 +199,87 @@ Request: POST /baas/v1/accounts  Authorization: ApiKey cba_baas_xxxx
 
 ## Change History
 
+### Session 21 — 2026-07-22
+**Maker-Checker Approvals inbox UI in `baas-backoffice` (operator half of DEF-1C-13) — merged `4f9db2d` (#46). Frontend-only: 184 tests, 0 failures. Zero `baas-engine` changes.**
+
+Added the bank-operator surface for the Spec B maker-checker engine (Session 20, #41). A new `src/features/approvals/` slice consumes `/baas/v1/maker-checker/**`: an approvals inbox (status-filtered task list), a task detail with a **live-validity banner** (green "would succeed" / amber "would currently fail: {reason}") + PENDING-only Approve/Reject via a confirm/reason modal, and an admin config screen (enable/disable per-command guarding, surfacing the viability `409 NO_ELIGIBLE_APPROVER` inline). A generic `commandType → summary` renderer registry (ACCOUNT_OPEN friendly summary, JSON/raw-bytes fallback) makes future guarded commands drop-in. A top-level "Approvals" nav group (OR-gated on `APPROVE_ACCOUNT ∨ MANAGE_MAKER_CHECKER`) carries a live pending-count badge that reuses the inbox's PENDING query. Account-open guard integration: reactive `MAKER_MUST_BE_PARTNER_USER` → friendly toast (global `toToastMessage` sink); proactive guarded-note replacing the "Open account" button when `ACCOUNT_OPEN` is enabled (admin-only, since `GET /config` is admin-gated; the reactive toast is the all-operators backstop). **Cross-actor four-eyes:** the operator is always the checker (partner-user submits via the partner API → operator approves here). **CBN surface unchanged** (frontend on existing endpoints; the maker-checker control was gated in Session 20).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `baas-backoffice/src/features/approvals/use-approvals.ts` | TanStack Query hooks over `/baas/v1/maker-checker/**`; badge/inbox share one PENDING key; approve/reject invalidate inbox+detail+badge; `GET /config` 403-tolerant → `[]` |
+| `baas-backoffice/src/features/approvals/approvals-inbox.tsx` | Inbox list (status filter, per-command labels, DataTable) |
+| `baas-backoffice/src/features/approvals/approval-detail.tsx` | Task detail — live-validity banner, command summary, Approve/Reject (gated `APPROVE_ACCOUNT`) |
+| `baas-backoffice/src/features/approvals/approval-action-modal.tsx` | Approve (confirm) / Reject (required reason) modal on shared `CommandModal` |
+| `baas-backoffice/src/features/approvals/maker-checker-config.tsx` | Per-command enable/disable; viability 409 inline; list isError/loading/empty states |
+| `baas-backoffice/src/features/approvals/command-renderers.tsx` | Generic `commandType→summary` registry (+ object-shape-guarded JSON fallback) |
+| `baas-backoffice/src/features/approvals/task-status-badge.tsx` | PENDING/APPROVED/REJECTED/WITHDRAWN badge |
+| `baas-backoffice/src/features/approvals/approvals-nav-badge.tsx` | Pending-count nav pill (null at 0, "9+" cap) reusing `usePendingApprovalsCount` |
+| `baas-backoffice/src/lib/rbac.ts` | `APPROVE_ACCOUNT` + `MANAGE_MAKER_CHECKER` perms; `hasAnyPermission` |
+| `baas-backoffice/src/app/guards.tsx` | `RequireAnyRoutePermission` (OR-gate); extracted shared `NotPermitted` |
+| `baas-backoffice/src/app/router.tsx` | `approvalRoutes` (config-before-`:taskId`); guarded route wiring |
+| `baas-backoffice/src/layout/nav-config.ts` | `NavItem.requiredAnyPermission`/`badgeKey`; "Approvals" group; OR-gate in `visibleNav` |
+| `baas-backoffice/src/layout/sidebar.tsx` | `NAV_BADGES` registry + `NavBadge` render |
+| `baas-backoffice/src/api/query.ts` | `toToastMessage` maps `MAKER_MUST_BE_PARTNER_USER` → friendly message |
+| `baas-backoffice/src/api/schema.d.ts` | Seeded the 6 maker-checker paths (typed client contract; drops `as never` path casts) |
+| `baas-backoffice/src/features/accounts/accounts-list.tsx` | Proactive guarded-note replaces "Open account" when `ACCOUNT_OPEN` guarded |
+| `docs/superpowers/specs/2026-06-26-maker-checker-approvals-ui-design.md` | Design spec (UI half of DEF-1C-13) |
+| `docs/superpowers/plans/2026-06-26-maker-checker-approvals-ui.md` | 9-task implementation plan |
+| `baas-log.md` / `CLAUDE.md` | This entry / module-catalogue + gotcha |
+
+#### Key Decisions
+- **Cross-actor four-eyes drives the UX.** The engine requires a partner-user maker, so the backoffice operator is always the checker (not the maker). This is why the account-open guard is proactive-note + reactive-toast rather than a defer-to-task flow: an operator can't be a maker, so their guarded open-account is rejected `MAKER_MUST_BE_PARTNER_USER`, surfaced as a friendly toast (+ an admin-only proactive note since `GET /config` is admin-gated).
+- **Generic-first renderer registry.** Inbox + detail render any `commandType` via one registry (ACCOUNT_OPEN summary + JSON fallback), so future guarded commands need only a renderer — mirrors the engine's command-first generality.
+- **Badge/inbox shared query key.** `usePendingApprovalsCount` reuses the inbox's `qk.list('maker-checker',{status:'PENDING'})` key with a 45s `refetchInterval`, so the badge is not a second data path; `invalidateTask` (prefix `['maker-checker','list']`) refetches inbox + badge + detail after approve/reject.
+- **Typed-client contract restored.** Seeded the maker-checker paths into the hand-maintained `schema.d.ts` and dropped the `as never` path casts, so the slice carries the same compile-time path/param contract as the rest of the app (the `unwrapResult<T>` response types remain hand-asserted, as elsewhere).
+- **Subagent-driven, two-stage-reviewed, zero deferrals.** 9 tasks, each spec- then quality-reviewed by fresh subagents, plus a final whole-branch review. Findings fixed in-branch included a null-payload render crash (renderer), a silently-dropped spec-required status filter (inbox), write-path coverage gaps (detail), and the untyped maker-checker paths (whole-branch).
+
+#### Build Verification
+- `baas-backoffice`: **Tests 184 passed (184)** across 47 files (139 baseline + 45 new); `tsc -b` clean (`cd baas-backoffice && npm test && npm run typecheck`).
+- **Java build skipped — zero `baas-engine` files touched this session** (`git diff 55b1529..HEAD -- 'baas-engine/**/*.java'` empty). Per SESSION COMPLETION GATE item 1, sessions touching zero Java may skip `./mvnw test`.
+
+#### Confirmed Platform Versions
+
+**BaaS Engine (`baas-engine/`):** unchanged this session — last commit `55b1529` (Session 20, maker-checker engine). Spring Boot 3.5.0 · Java 21 · Nimbus JOSE+JWT 9.37.3.
+
+**BaaS Backoffice (`baas-backoffice/`):**
+| Component | Version | Notes |
+|-----------|---------|-------|
+| React | 19 | unchanged |
+| Vite | 6 | unchanged |
+| TypeScript | ~5.x | `tsc -b` clean |
+| TanStack Query | v5 | data layer |
+| openapi-fetch | typed against `src/api/schema.d.ts` (hand-seeded) | maker-checker paths added this session |
+| Vitest | — | 184 tests |
+| Last git commit | `4f9db2d` | Session 21 — Maker-Checker Approvals inbox UI (#46) |
+
+**BaaS Card (`baas-card/`):** unchanged — last commit `d647a4f` (Session 15).
+**BaaS FEP (`baas-fep/`):** unchanged — last commit `a9e4cfd` (Session 12).
+**BaaS Ncube (`baas-ncube/`):** unchanged — last commit `f102ae0` (Session 6).
+
+#### SESSION COMPLETION GATE notes (CLAUDE.md canonical numbering)
+- **Item 1 (Build verification):** ✅ `baas-backoffice` — 184 tests green + `tsc -b` clean. `baas-engine` test **exempt** — zero `baas-engine` files touched (`git diff 55b1529..HEAD -- 'baas-engine/**'` empty); frontend-only session on existing endpoints.
+- **Item 4 (Service docs — `docs/backoffice-operations.md`):** ✅ **Done.** Added the 3 Approvals routes (`/approvals`, `/approvals/config`, `/approvals/:taskId`), the `APPROVE_ACCOUNT` + `MANAGE_MAKER_CHECKER` RBAC codes consumed, the Approvals nav group + OR-gate, the 5 maker-checker consumed-endpoint rows, and the proactive account-open `202`/`MAKER_MUST_BE_PARTNER_USER` guard note. (This is the doc counterpart to item 7's Figma frames. `baas-engine`'s `api-reference.html` is exempt — no controller changed.)
+- **Item 5 (CBN compliance):** N/A — no engine OB/KYC/consent/payment change; maker-checker control posture was addressed engine-side in Session 20.
+- **Item 6 (Figma architecture/flow boards):** not triggered — no service-architecture or data-flow change (frontend on existing endpoints; the maker-checker data flow was established engine-side in Session 20).
+- **Item 7 (Figma backoffice module designs — EDITABLE):** ✅ **Done.** Built 7 natively-editable frames (real frames + auto-layout + selectable text cloned from the shipped Accounts/Customers system — **no image fills**) in a new section **"Approvals — Maker-Checker (Session 21)"** on page `0:1` of the **NubBank BaaS — Backoffice** design file (fileKey `gEDnLrLD4UrChcND0yCdZ9`), plus an APPROVALS nav group added to the shared sidebar frame:
+
+  | Frame | Node ID | Link |
+  |-------|---------|------|
+  | Section "Approvals — Maker-Checker (Session 21)" | `190:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=190-2 |
+  | Approvals — Inbox (populated DataTable) | `190:3` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=190-3 |
+  | Approvals — Inbox (empty state) | `204:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=204-2 |
+  | Approvals — Task Detail (valid, green banner) | `206:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=206-2 |
+  | Approvals — Task Detail (would-fail, amber banner) | `217:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=217-2 |
+  | Approvals — Approve modal | `218:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=218-2 |
+  | Approvals — Reject modal (required Reason) | `221:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=221-2 |
+  | Approvals — Maker-Checker Config (Enabled/Disabled toggles + no-eligible-approver error) | `222:2` | https://figma.com/design/gEDnLrLD4UrChcND0yCdZ9?node-id=222-2 |
+
+- **Item 8 (`/baas` skill update):** ✅ Marked "Approvals — Maker-Checker four-eyes track ✅ (Session 21, PR #46, `4f9db2d`)" in the baas-backoffice Phase Build Order row. (No full Phase completed — Phase 1C remains in progress; Approvals is one module within it.)
+- **Item 9 (deployment-agnostic):** N/A — no new service.
+
+---
+
 ### Session 20 — 2026-06-25
 **Command-first maker-checker / four-eyes framework on `feat/maker-checker` (closes DEF-1C-13). Engine feature commits up to `fd3ddde`; this session's docs commit is the final commit. Engine: 246 tests, 0 failures.**
 
